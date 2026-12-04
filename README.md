@@ -5,7 +5,7 @@ Edits appear immediately in the open Nuke and each edit is one Ctrl+Z step.
 
 Tested with Nuke 17.0 (Python 3.11) on Linux and the `mcp` Python SDK 2.3. The Nuke
 side is standard-library Python only, so other recent Nuke versions and OSes should
-work, but are untested.
+work. Windows and macOS paths are given below, but haven't been tested yet.
 
 Requirements: Nuke (GUI, or a licence for `nuke -t`), Python 3.10+ for the MCP
 server, [uv](https://docs.astral.sh/uv/) (or pip).
@@ -37,22 +37,34 @@ Claude Code ──stdio/MCP──▶ nuke_mcp (src/, venv Python 3.12)
 
 ## Install
 
-1. Nuke side: one line in `~/.nuke/init.py`:
+1. Nuke side: add to `~/.nuke/init.py` (Windows: `%USERPROFILE%\.nuke\init.py`; create it if missing):
    ```python
+   import os, nuke
    if os.path.isdir('/path/to/nuke-mcp/nuke_side'):
        nuke.pluginAddPath('/path/to/nuke-mcp/nuke_side')
    ```
+   On Windows write the path with **forward slashes**, e.g. `'C:/Users/you/nuke-mcp/nuke_side'`.
+   A backslash path like `'C:\Users\...'` breaks the Python string (`\U` is an escape).
    Nuke then runs `nuke_side/menu.py` at GUI startup. To load it into an already-open
    Nuke without restarting, paste this into the Script Editor:
    ```python
    import sys; sys.path.insert(0, '/path/to/nuke-mcp/nuke_side')
    exec(open('/path/to/nuke-mcp/nuke_side/menu.py').read())
    ```
-2. MCP side:
+2. MCP side, in the repo folder:
+
+   Linux / macOS:
    ```
    uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e .
    claude mcp add --scope user nuke -- /path/to/nuke-mcp/.venv/bin/nuke-mcp
    ```
+   Windows (PowerShell or Git Bash; venvs put executables in `Scripts\`):
+   ```
+   uv venv --python 3.12 .venv
+   uv pip install --python .venv/Scripts/python.exe -e .
+   claude mcp add --scope user nuke -- C:/path/to/nuke-mcp/.venv/Scripts/nuke-mcp.exe
+   ```
+   No uv? `python -m venv .venv`, then `.venv/bin/pip install -e .` (Windows: `.venv\Scripts\pip install -e .`).
 
 Env vars: `NUKE_MCP_PORT` (default 49512, set it the same on both sides),
 `NUKE_MCP_AUTOSTART=0` (don't start with the GUI), `NUKE_MCP_TIMEOUT` (client, s,
@@ -107,12 +119,15 @@ through the Viewer's view transform. `source=` any colourspace name for other ca
 One JSON object per line each way.
 Request `{"id", "cmd", "params": {}}` → `{"id", "ok": true, "result"}` or
 `{"id", "ok": false, "error", "traceback"}`. Any language can talk to it:
-`echo '{"id":1,"cmd":"ping"}' | nc -q1 127.0.0.1 49512`.
+`echo '{"id":1,"cmd":"ping"}' | nc -q1 127.0.0.1 49512`, or from Python on any OS:
+`python -c "from nuke_mcp.client import NukeClient; print(NukeClient().call('ping'))"` (with the venv's python).
 
 ## Notes / gotchas
 
 - Only listens on 127.0.0.1, but any local process can run Python in Nuke through it.
 - Only the first Nuke opened gets the port; others log it and stay idle.
+- Default locations: `~/.nuke` is `%USERPROFILE%\.nuke` on Windows. Nuke installs to e.g. `C:/Program Files/Nuke17.0v2/Nuke17.0.exe`
+  (Windows), `/Applications/Nuke17.0v2/Nuke17.0v2.app/Contents/MacOS/Nuke17.0` (macOS), `~/Nuke17.0v2/Nuke17.0` or `/usr/local/Nuke17.0v2` (Linux).
 - `render` blocks the GUI; long renders should be headless `Nuke -x`.
 - `nuke -t` starts with undo **disabled**; `serve_forever` enables it so rollback works.
 - Nuke 17 `nuke.sample()` has no frame arg; use `node.sample(c, x, y, dx, dy, frame)`.
@@ -124,6 +139,11 @@ Request `{"id", "cmd", "params": {}}` → `{"id", "ok": true, "result"}` or
 
 ```
 NUKE_BIN=/path/to/Nuke17.0 .venv/bin/python tests/smoke_test.py [script.nk]
+```
+Windows (PowerShell):
+```
+$env:NUKE_BIN = "C:/Program Files/Nuke17.0v2/Nuke17.0.exe"
+.venv/Scripts/python.exe tests/smoke_test.py [script.nk]
 ```
 Starts a headless Nuke on port 49599 (uses a Nuke licence while it runs, ~30 s),
 builds its own test nodes and drives every core tool through the MCP layer. Pass a
