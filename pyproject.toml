@@ -1,0 +1,17 @@
+[project]
+name = "nuke-mcp"
+version = "0.1.0"
+description = "MCP server for a live Foundry Nuke session (with the nuke_mcp_bridge plugin)"
+requires-python = ">=3.10"
+license = "MIT"
+dependencies = ["mcp>=2.3,<3"]
+
+[project.scripts]
+nuke-mcp = "nuke_mcp.server:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
